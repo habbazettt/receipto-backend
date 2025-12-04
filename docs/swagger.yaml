@@ -1,0 +1,251 @@
+basePath: /api/v1
+definitions:
+  consts.APIStatus:
+    enum:
+    - 1000
+    - 2000
+    - 2001
+    - 2002
+    - 2003
+    - 2004
+    - 2005
+    - 2500
+    - 3000
+    - 3001
+    - 3002
+    - 3003
+    - 4000
+    - 4001
+    - 5000
+    - 5001
+    - 5002
+    - 5003
+    - 5004
+    - 6000
+    - 7000
+    - 8000
+    - 9000
+    - 10000
+    type: integer
+    x-enum-varnames:
+    - StatusOK
+    - StatusBadRequest
+    - StatusUnauthorized
+    - StatusForbidden
+    - StatusNotFound
+    - StatusConflict
+    - StatusTooManyRequests
+    - StatusInternalServerError
+    - StatusAuthInvalidCredentials
+    - StatusAuthTokenExpired
+    - StatusAuthTokenInvalid
+    - StatusAuthProviderError
+    - StatusUserAlreadyExists
+    - StatusUserNotFound
+    - StatusReceiptUploadFailed
+    - StatusReceiptOCRFailed
+    - StatusReceiptParseFailed
+    - StatusReceiptNotFound
+    - StatusReceiptDuplicate
+    - StatusTransactionNotFound
+    - StatusBudgetNotFound
+    - StatusIncomeNotFound
+    - StatusSavingsGoalNotFound
+    - StatusMLPredictionFailed
+  dto.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  dto.RegisterRequest:
+    properties:
+      email:
+        type: string
+      name:
+        type: string
+      password:
+        type: string
+    type: object
+  response.Envelope:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/consts.APIStatus'
+        description: application-level numeric code
+      data:
+        description: payload for success
+      errors:
+        description: detailed error payload (optional)
+      message:
+        description: human-readable message
+        type: string
+      meta:
+        description: optional metadata (pagination, etc.)
+      status:
+        description: short status string, e.g. "OK" or "ERROR"
+        type: string
+    type: object
+  response.ErrorEnvelope:
+    properties:
+      code:
+        description: |-
+          application-level numeric code
+          example: 2000
+        type: integer
+      errors:
+        description: detailed error payload (optional)
+      message:
+        description: |-
+          human-readable message
+          example: bad request
+        type: string
+      status:
+        description: |-
+          short status string
+          example: ERROR
+        type: string
+    type: object
+  response.SuccessEnvelope:
+    properties:
+      code:
+        description: |-
+          application-level numeric code
+          example: 1000
+        type: integer
+      data:
+        description: |-
+          payload for success
+          any object depending on endpoint
+      message:
+        description: |-
+          human-readable message
+          example: registered
+        type: string
+      meta:
+        description: optional metadata (pagination, etc.)
+      status:
+        description: |-
+          short status string
+          example: OK
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: habbazahubbal@gmail.com
+    name: Hubbal Kholiq Habbaza
+  description: Receipto — Smart Receipt Scanner API
+  title: Receipto API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate user and return JWT access token.
+      parameters:
+      - description: Login payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Envelope'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.Envelope'
+      summary: Login with email & password
+      tags:
+      - Auth
+  /auth/oauth/google/callback:
+    get:
+      parameters:
+      - description: state
+        in: query
+        name: state
+        required: true
+        type: string
+      - description: code
+        in: query
+        name: code
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses: {}
+      summary: Google OAuth2 callback
+      tags:
+      - Auth
+  /auth/oauth/google/login:
+    get:
+      produces:
+      - application/json
+      responses: {}
+      summary: Redirect to Google OAuth2
+      tags:
+      - Auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Create a new user account using email and password.
+      parameters:
+      - description: User registration payload
+        in: body
+        name: payload
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SuccessEnvelope'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.ErrorEnvelope'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/response.ErrorEnvelope'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.ErrorEnvelope'
+      summary: Register new user
+      tags:
+      - Auth
+  /health:
+    get:
+      description: Returns service status to verify the backend is healthy.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.SuccessEnvelope'
+      summary: Service health check
+      tags:
+      - Health
+swagger: "2.0"

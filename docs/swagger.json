@@ -1,0 +1,335 @@
+{
+    "swagger": "2.0",
+    "info": {
+        "description": "Receipto — Smart Receipt Scanner API",
+        "title": "Receipto API",
+        "contact": {
+            "name": "Hubbal Kholiq Habbaza",
+            "email": "habbazahubbal@gmail.com"
+        },
+        "version": "1.0"
+    },
+    "host": "localhost:8080",
+    "basePath": "/api/v1",
+    "paths": {
+        "/auth/login": {
+            "post": {
+                "description": "Authenticate user and return JWT access token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Login with email \u0026 password",
+                "parameters": [
+                    {
+                        "description": "Login payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.LoginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.Envelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/oauth/google/callback": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Google OAuth2 callback",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "state",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "code",
+                        "name": "code",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {}
+            }
+        },
+        "/auth/oauth/google/login": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Redirect to Google OAuth2",
+                "responses": {}
+            }
+        },
+        "/auth/register": {
+            "post": {
+                "description": "Create a new user account using email and password.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Auth"
+                ],
+                "summary": "Register new user",
+                "parameters": [
+                    {
+                        "description": "User registration payload",
+                        "name": "payload",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.RegisterRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.SuccessEnvelope"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorEnvelope"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorEnvelope"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.ErrorEnvelope"
+                        }
+                    }
+                }
+            }
+        },
+        "/health": {
+            "get": {
+                "description": "Returns service status to verify the backend is healthy.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Health"
+                ],
+                "summary": "Service health check",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.SuccessEnvelope"
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "consts.APIStatus": {
+            "type": "integer",
+            "enum": [
+                1000,
+                2000,
+                2001,
+                2002,
+                2003,
+                2004,
+                2005,
+                2500,
+                3000,
+                3001,
+                3002,
+                3003,
+                4000,
+                4001,
+                5000,
+                5001,
+                5002,
+                5003,
+                5004,
+                6000,
+                7000,
+                8000,
+                9000,
+                10000
+            ],
+            "x-enum-varnames": [
+                "StatusOK",
+                "StatusBadRequest",
+                "StatusUnauthorized",
+                "StatusForbidden",
+                "StatusNotFound",
+                "StatusConflict",
+                "StatusTooManyRequests",
+                "StatusInternalServerError",
+                "StatusAuthInvalidCredentials",
+                "StatusAuthTokenExpired",
+                "StatusAuthTokenInvalid",
+                "StatusAuthProviderError",
+                "StatusUserAlreadyExists",
+                "StatusUserNotFound",
+                "StatusReceiptUploadFailed",
+                "StatusReceiptOCRFailed",
+                "StatusReceiptParseFailed",
+                "StatusReceiptNotFound",
+                "StatusReceiptDuplicate",
+                "StatusTransactionNotFound",
+                "StatusBudgetNotFound",
+                "StatusIncomeNotFound",
+                "StatusSavingsGoalNotFound",
+                "StatusMLPredictionFailed"
+            ]
+        },
+        "dto.LoginRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.RegisterRequest": {
+            "type": "object",
+            "properties": {
+                "email": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.Envelope": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "application-level numeric code",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/consts.APIStatus"
+                        }
+                    ]
+                },
+                "data": {
+                    "description": "payload for success"
+                },
+                "errors": {
+                    "description": "detailed error payload (optional)"
+                },
+                "message": {
+                    "description": "human-readable message",
+                    "type": "string"
+                },
+                "meta": {
+                    "description": "optional metadata (pagination, etc.)"
+                },
+                "status": {
+                    "description": "short status string, e.g. \"OK\" or \"ERROR\"",
+                    "type": "string"
+                }
+            }
+        },
+        "response.ErrorEnvelope": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "application-level numeric code\nexample: 2000",
+                    "type": "integer"
+                },
+                "errors": {
+                    "description": "detailed error payload (optional)"
+                },
+                "message": {
+                    "description": "human-readable message\nexample: bad request",
+                    "type": "string"
+                },
+                "status": {
+                    "description": "short status string\nexample: ERROR",
+                    "type": "string"
+                }
+            }
+        },
+        "response.SuccessEnvelope": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "application-level numeric code\nexample: 1000",
+                    "type": "integer"
+                },
+                "data": {
+                    "description": "payload for success\nany object depending on endpoint"
+                },
+                "message": {
+                    "description": "human-readable message\nexample: registered",
+                    "type": "string"
+                },
+                "meta": {
+                    "description": "optional metadata (pagination, etc.)"
+                },
+                "status": {
+                    "description": "short status string\nexample: OK",
+                    "type": "string"
+                }
+            }
+        }
+    }
+}

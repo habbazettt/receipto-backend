@@ -23,3 +23,6 @@ vendor/
 # Logs
 *.log
 /tmp/
+
+# OAuth tokens
+oauth_key.json
