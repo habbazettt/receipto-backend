@@ -1,0 +1,25 @@
+# Binaries
+/bin/
+/obj/
+
+# OS
+.DS_Store
+
+# Go
+*.exe
+*.exe~
+*.test
+*.out
+vendor/
+
+# Env
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+/tmp/
