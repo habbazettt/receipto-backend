@@ -105,7 +105,7 @@ func main() {
 	repos := repositories.NewRepositories(db)
 	svcs := services.NewServices(repos)
 	ctrls := controllers.NewControllers(svcs, zlog)
-	routes.RegisterRoutes(app, zlog, ctrls)
+	routes.RegisterRoutes(app, zlog, ctrls, cfg)
 	zlog.Info("routes_registered")
 
 	// Start server

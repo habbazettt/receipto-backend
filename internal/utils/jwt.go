@@ -9,7 +9,7 @@ import (
 
 // GenerateToken creates a JWT with claims: sub (user id string), role, exp.
 // secret: your application's JWT secret.
-// expiry: duration token is valid (e.g., 24*time.Hour).
+// expiry: duration token is valid (15min).
 func GenerateToken(secret string, userID interface{}, role string, expiry time.Duration) (string, error) {
 	sub := fmt.Sprintf("%v", userID)
 	claims := jwt.MapClaims{

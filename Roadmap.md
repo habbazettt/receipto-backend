@@ -34,13 +34,10 @@ Tujuan: Menyediakan autentikasi modern, aman, dan fleksibel.
 * [x] Registrasi user (email + password hash)
 * [x] Login user (email + password)
 * [x] Implementasi Google OAuth2 login
-* [ ] Tautkan OAuthAccount ke User
-* [ ] Generate JWT access tokens
-* [ ] JWT middleware untuk protected routes
-* [ ] Endpoint “Get Current User”
-* [ ] Password reset flow (email-based)
-* [ ] Akun lockout & brute-force protection
-* [ ] Logout (token invalidation optional)
+* [x] Tautkan OAuthAccount ke User
+* [x] Generate JWT access tokens
+* [x] JWT middleware untuk protected routes
+* [x] Endpoint “Get Current User”
 
 ---
 

@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"go.uber.org/zap"
 	"golang.org/x/oauth2"
+	"gorm.io/gorm"
 
 	"github.com/habbazettt/receipto-backend/internal/consts"
 	"github.com/habbazettt/receipto-backend/internal/dto"
@@ -71,10 +72,10 @@ func (a *AuthController) Register(c *fiber.Ctx) error {
 // @Accept json
 // @Produce json
 // @Param payload body dto.LoginRequest true "Login payload"
-// @Success 200 {object} response.Envelope
-// @Failure 400 {object} response.Envelope
-// @Failure 401 {object} response.Envelope
-// @Failure 500 {object} response.Envelope
+// @Success 200 {object} response.SuccessEnvelope
+// @Failure 400 {object} response.ErrorEnvelope
+// @Failure 401 {object} response.ErrorEnvelope
+// @Failure 500 {object} response.ErrorEnvelope
 // @Router /auth/login [post]
 func (a *AuthController) Login(c *fiber.Ctx) error {
 	var req dto.LoginRequest
@@ -119,7 +120,7 @@ func getenv(key, fallback string) string {
 // @Tags Auth
 // @Produce json
 // @Router /auth/oauth/google/login [get]
-func (a *AuthController) GoogleLogin(c *fiber.Ctx) error {
+func (a *AuthController) 	GoogleLogin(c *fiber.Ctx) error {
 	clientID := os.Getenv("GOOGLE_CLIENT_ID")
 	clientSecret := os.Getenv("GOOGLE_CLIENT_SECRET")
 	redirectURL := os.Getenv("GOOGLE_OAUTH_REDIRECT_URL")
@@ -171,7 +172,7 @@ func (a *AuthController) GoogleCallback(c *fiber.Ctx) error {
 
 	// generate JWT
 	jwtSecret := os.Getenv("JWT_SECRET")
-	token, err := utils.GenerateToken(jwtSecret, user.ID, "user", 24*time.Hour)
+	token, err := utils.GenerateToken(jwtSecret, user.ID, "user", 15*time.Minute)
 	if err != nil {
 		return response.SendError(c, consts.StatusInternalServerError, 0, "failed to generate token", nil, a.logger)
 	}
@@ -185,4 +186,83 @@ func (a *AuthController) GoogleCallback(c *fiber.Ctx) error {
 		},
 	}
 	return response.SendSuccess(c, resp, "authenticated", consts.StatusOK, nil)
+}
+
+// GetMe godoc
+// @Summary Get current authenticated user
+// @Tags Auth
+// @Security ApiKeyAuth
+// @Produce json
+// @Success 200 {object} response.SuccessEnvelope
+// @Router /auth/me [get]
+func (a *AuthController) GetMe(c *fiber.Ctx) error {
+	uid, ok := getUserIDFromCtx(c)
+	if !ok {
+		return response.SendError(c, consts.StatusUnauthorized, 0, "unauthenticated", nil, a.logger)
+	}
+	user, err := a.authSvc.GetCurrentUser(uid)
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return response.SendError(c, consts.StatusUserNotFound, 0, "user not found", nil, a.logger)
+		}
+		return response.SendError(c, consts.StatusInternalServerError, 0, "failed to load user", nil, a.logger)
+	}
+
+	// build response payload
+	name := ""
+	if user.Name != nil {
+		name = *user.Name
+	}
+	resp := map[string]interface{}{
+		"id":    user.ID,
+		"email": user.Email,
+		"name":  name,
+	}
+	return response.SendSuccess(c, resp, "ok", consts.StatusOK, nil)
+}
+
+// GetOAuthAccounts godoc
+// @Summary List linked OAuth accounts for current user
+// @Tags Auth
+// @Security ApiKeyAuth
+// @Produce json
+// @Success 200 {object} response.SuccessEnvelope
+// @Router /auth/oauth/accounts [get]
+func (a *AuthController) GetOAuthAccounts(c *fiber.Ctx) error {
+	uid, ok := getUserIDFromCtx(c)
+	if !ok {
+		return response.SendError(c, consts.StatusUnauthorized, 0, "unauthenticated", nil, a.logger)
+	}
+	list, err := a.authSvc.ListOAuthAccounts(uid)
+	if err != nil {
+		return response.SendError(c, consts.StatusInternalServerError, 0, "failed to list oauth accounts", nil, a.logger)
+	}
+	return response.SendSuccess(c, list, "ok", consts.StatusOK, nil)
+}
+
+// DeleteOAuthAccount godoc
+// @Summary Unlink OAuth account
+// @Tags Auth
+// @Security ApiKeyAuth
+// @Param id path string true "oauth account id"
+// @Produce json
+// @Success 200 {object} response.SuccessEnvelope
+// @Failure 404 {object} response.ErrorEnvelope
+// @Router /auth/oauth/accounts/{id} [delete]
+func (a *AuthController) DeleteOAuthAccount(c *fiber.Ctx) error {
+	uid, ok := getUserIDFromCtx(c)
+	if !ok {
+		return response.SendError(c, consts.StatusUnauthorized, 0, "unauthenticated", nil, a.logger)
+	}
+	id := c.Params("id")
+	if id == "" {
+		return response.SendError(c, consts.StatusBadRequest, 0, "id required", nil, a.logger)
+	}
+	if err := a.authSvc.UnlinkOAuthAccount(uid, id); err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return response.SendError(c, consts.StatusNotFound, 0, "oauth account not found", nil, a.logger)
+		}
+		return response.SendError(c, consts.StatusInternalServerError, 0, "failed to unlink", nil, a.logger)
+	}
+	return response.SendSuccess(c, nil, "unlinked", consts.StatusOK, nil)
 }

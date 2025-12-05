@@ -10,6 +10,7 @@ import (
 	"github.com/habbazettt/receipto-backend/internal/repositories"
 	"github.com/habbazettt/receipto-backend/internal/utils"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type AuthService struct {
@@ -47,7 +48,6 @@ func (s *AuthService) Register(email, password, name string) (*models.User, cons
 		Email:        email,
 		PasswordHash: &hashStr,
 		Name:         &name,
-		Provider:     ptrString("local"),
 	}
 
 	if err := s.userRepo.Create(user); err != nil {
@@ -84,7 +84,7 @@ func (s *AuthService) Login(email, password string, jwtSecret string) (token str
 	}
 
 	// generate token (sub as user.ID string, role default "user" for now)
-	tok, err := utils.GenerateToken(jwtSecret, u.ID, "user", 24*time.Hour)
+	tok, err := utils.GenerateToken(jwtSecret, u.ID, "user", 15*time.Minute)
 	if err != nil {
 		return "", nil, consts.StatusInternalServerError, err
 	}
@@ -94,63 +94,102 @@ func (s *AuthService) Login(email, password string, jwtSecret string) (token str
 	return tok, u, consts.StatusOK, nil
 }
 
-func (s *AuthService) ProvisionOAuthUser(provider string, providerID string, email string, name string) (*models.User, consts.APIStatus, error) {
-	// try find by provider
-	u, err := s.userRepo.FindByProvider(provider, providerID)
+func (s *AuthService) ProvisionOAuthUser(provider, providerID, email, name string) (*models.User, consts.APIStatus, error) {
+	// 1. check existing oauth account
+	oa, err := s.userRepo.FindOAuthAccount(provider, providerID)
 	if err != nil {
 		return nil, consts.StatusInternalServerError, err
 	}
-	if u != nil {
-		// update email/name if changed
-		changed := false
-		if u.Email != email {
-			u.Email = email
-			changed = true
+	if oa != nil {
+		// load associated user
+		u, err := s.userRepo.FindUserByID(oa.UserID)
+		if err != nil {
+			return nil, consts.StatusInternalServerError, err
 		}
-		if name != "" && (u.Name == nil || *u.Name != name) {
-			u.Name = &name
-			changed = true
-		}
-		if changed {
-			if err := s.userRepo.Update(u); err != nil {
-				return nil, consts.StatusInternalServerError, err
-			}
+		if u == nil {
+			// inconsistent state; remove oauth account and continue to create a new user
+			// or return error; here we return error
+			return nil, consts.StatusInternalServerError, errors.New("inconsistent oauth mapping")
 		}
 		u.PasswordHash = nil
 		return u, consts.StatusOK, nil
 	}
 
-	// try find by email (link account)
-	existingByEmail, err := s.userRepo.FindByEmail(email)
+	// 2. if not found by provider, try find by email
+	existing, err := s.userRepo.FindByEmail(email)
 	if err != nil {
 		return nil, consts.StatusInternalServerError, err
 	}
-	if existingByEmail != nil {
-		// link provider info to existing account
-		existingByEmail.Provider = ptrString(provider)
-		existingByEmail.ProviderID = ptrString(providerID)
-		if existingByEmail.Name == nil && name != "" {
-			existingByEmail.Name = &name
+	if existing != nil {
+		// create oauth account linking to existing user
+		newOA := &models.OAuthAccount{
+			UserID:     existing.ID,
+			Provider:   provider,
+			ProviderID: providerID,
 		}
-		if err := s.userRepo.Update(existingByEmail); err != nil {
+		if err := s.userRepo.CreateOAuthAccount(newOA); err != nil {
 			return nil, consts.StatusInternalServerError, err
 		}
-		existingByEmail.PasswordHash = nil
-		return existingByEmail, consts.StatusOK, nil
+		existing.PasswordHash = nil
+		return existing, consts.StatusOK, nil
 	}
 
-	// create new user
+	// 3. else create new user + oauth account
 	user := &models.User{
-		Email:      email,
-		Name:       &name,
-		Provider:   ptrString(provider),
-		ProviderID: ptrString(providerID),
+		Email: email,
+		Name:  &name,
 	}
 	if err := s.userRepo.Create(user); err != nil {
+		return nil, consts.StatusInternalServerError, err
+	}
+	oa = &models.OAuthAccount{
+		UserID:     user.ID,
+		Provider:   provider,
+		ProviderID: providerID,
+	}
+	if err := s.userRepo.CreateOAuthAccount(oa); err != nil {
 		return nil, consts.StatusInternalServerError, err
 	}
 	user.PasswordHash = nil
 	return user, consts.StatusOK, nil
 }
 
-func ptrString(s string) *string { return &s }
+// ListOAuthAccounts returns list of OAuthAccounts for a user
+func (s *AuthService) ListOAuthAccounts(userID string) ([]models.OAuthAccount, error) {
+	return s.userRepo.ListOAuthAccountsByUser(userID)
+}
+
+// UnlinkOAuthAccount removes a linked oauth account after verifying ownership.
+// returns error if not found or not owned by user.
+func (s *AuthService) UnlinkOAuthAccount(userID, oauthID string) error {
+	// verify ownership
+	accounts, err := s.userRepo.ListOAuthAccountsByUser(userID)
+	if err != nil {
+		return err
+	}
+	var found bool
+	for _, a := range accounts {
+		if a.ID == oauthID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		// not found or not owned
+		return gorm.ErrRecordNotFound
+	}
+	return s.userRepo.DeleteOAuthAccountByID(oauthID)
+}
+
+// GetCurrentUser returns user (without password hash) by id
+func (s *AuthService) GetCurrentUser(userID string) (*models.User, error) {
+	u, err := s.userRepo.FindUserByID(userID)
+	if err != nil {
+		return nil, err
+	}
+	if u == nil {
+		return nil, gorm.ErrRecordNotFound
+	}
+	u.PasswordHash = nil
+	return u, nil
+}
